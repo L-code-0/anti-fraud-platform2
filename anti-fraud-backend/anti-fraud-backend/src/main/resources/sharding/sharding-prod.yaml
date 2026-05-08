@@ -1,0 +1,185 @@
+# ============================================================
+# ShardingSphere 生产环境配置
+# 
+# 适用环境: 生产环境
+# 配置说明:
+#   - 读写分离: 一主两从
+#   - 分库分表: 按时间季度分表
+#   - 高可用: 连接池优化
+# ============================================================
+
+# 数据源配置
+dataSources:
+  # 主库配置
+  master_ds:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    jdbcUrl: jdbc:mysql://${MASTER_DB_HOST:localhost}:${MASTER_DB_PORT:3306}/${DB_NAME:anti_fraud}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${MASTER_DB_USERNAME:root}
+    password: ${MASTER_DB_PASSWORD}
+    autoCommit: true
+    connectionTestQuery: SELECT 1
+    maximumPoolSize: 50
+    minimumIdle: 10
+    connectionTimeout: 30000
+    idleTimeout: 600000
+    maxLifetime: 1800000
+    poolName: Master-HikariPool
+    properties:
+      cachePrepStmts: true
+      prepStmtCacheSize: 500
+      prepStmtCacheSqlLimit: 4096
+      useServerPrepStmts: true
+      useLocalSessionState: true
+      rewriteBatchedStatements: true
+      cacheResultSetMetadata: true
+      cacheServerConfiguration: true
+      elideSetAutoCommits: true
+      maintainTimeStats: false
+
+  # 从库1配置
+  slave_ds_0:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    jdbcUrl: jdbc:mysql://${SLAVE_DB_HOST_0:localhost}:${SLAVE_DB_PORT:3306}/${DB_NAME:anti_fraud}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${SLAVE_DB_USERNAME:root}
+    password: ${SLAVE_DB_PASSWORD}
+    autoCommit: true
+    connectionTestQuery: SELECT 1
+    maximumPoolSize: 80
+    minimumIdle: 10
+    connectionTimeout: 30000
+    idleTimeout: 600000
+    maxLifetime: 1800000
+    poolName: Slave0-HikariPool
+    properties:
+      cachePrepStmts: true
+      prepStmtCacheSize: 500
+      prepStmtCacheSqlLimit: 4096
+      useServerPrepStmts: true
+      useLocalSessionState: true
+      rewriteBatchedStatements: true
+      cacheResultSetMetadata: true
+      cacheServerConfiguration: true
+      elideSetAutoCommits: true
+      maintainTimeStats: false
+
+  # 从库2配置（报表查询专用）
+  slave_ds_1:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    jdbcUrl: jdbc:mysql://${SLAVE_DB_HOST_1:localhost}:${SLAVE_DB_PORT:3306}/${DB_NAME:anti_fraud}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: ${SLAVE_DB_USERNAME:root}
+    password: ${SLAVE_DB_PASSWORD}
+    autoCommit: true
+    connectionTestQuery: SELECT 1
+    maximumPoolSize: 60
+    minimumIdle: 5
+    connectionTimeout: 30000
+    idleTimeout: 600000
+    maxLifetime: 1800000
+    poolName: Slave1-HikariPool
+    properties:
+      cachePrepStmts: true
+      prepStmtCacheSize: 500
+      prepStmtCacheSqlLimit: 4096
+      useServerPrepStmts: true
+      useLocalSessionState: true
+      rewriteBatchedStatements: true
+      cacheResultSetMetadata: true
+      cacheServerConfiguration: true
+      elideSetAutoCommits: true
+      maintainTimeStats: false
+
+# 规则配置
+rules:
+  # 读写分离配置
+  - !REPLICA_QUERY
+    dataSources:
+      replica_query_ds:
+        primaryDataSourceName: master_ds
+        replicaDataSourceNames:
+          - slave_ds_0
+          - slave_ds_1
+        # 使用权重负载均衡，读多写少场景优化
+        loadBalancerName: randomWeight
+    loadBalancers:
+      # 随机权重负载均衡（可用于从库读负载不同时）
+      randomWeight:
+        type: RANDOM
+      # 轮询负载均衡
+      roundRobin:
+        type: ROUND_ROBIN
+
+  # 分库分表配置
+  - !SHARDING
+    tables:
+      report_info:
+        actualDataNodes: replica_query_ds.report_info_${2024..2030}_${1..4}
+        tableStrategy:
+          standard:
+            shardingColumn: report_time
+            shardingAlgorithmName: report_quarterly_algorithm
+        keyGenerateStrategy:
+          column: id
+          keyGeneratorName: snowflake
+        bindingTables:
+          - report_info
+
+      # 学习记录表 - 按月份分表（预留）
+      study_record:
+        actualDataNodes: replica_query_ds.study_record_${2024..2030}_${1..12}
+        tableStrategy:
+          standard:
+            shardingColumn: create_time
+            shardingAlgorithmName: monthly_algorithm
+        keyGenerateStrategy:
+          column: id
+          keyGeneratorName: snowflake
+
+      # 用户行为日志表 - 按月份分表（预留）
+      user_behavior_log:
+        actualDataNodes: replica_query_ds.user_behavior_log_${2024..2030}_${1..12}
+        tableStrategy:
+          standard:
+            shardingColumn: log_time
+            shardingAlgorithmName: monthly_algorithm
+        keyGenerateStrategy:
+          column: id
+          keyGeneratorName: snowflake
+
+    shardingAlgorithms:
+      report_quarterly_algorithm:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.anti.fraud.sharding.algorithm.ReportQuarterlyShardingAlgorithm
+
+      monthly_algorithm:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.anti.fraud.sharding.algorithm.MonthlyShardingAlgorithm
+
+    keyGenerators:
+      snowflake:
+        type: SNOWFLAKE
+        props:
+          worker-id: ${WORKER_ID:1}
+          max-tolerate-time-difference-milliseconds: 10
+          max-vibration-offset: 1
+
+  # 广播表配置
+  - !BROADCAST
+    tables:
+      - sys_dict
+      - sys_config
+      - area_code
+      - fraud_type
+
+# 属性配置
+props:
+  sql-show: ${SQL_SHOW:false}
+  max-connections-size-per-query: 1
+  executor-size: 32
+  idle-increment-timeout: 10

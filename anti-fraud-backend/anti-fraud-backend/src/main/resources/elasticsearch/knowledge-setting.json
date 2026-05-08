@@ -1,0 +1,27 @@
+{
+  "index": {
+    "number_of_shards": "#{@elasticsearchIndexProperties.knowledge.shards}",
+    "number_of_replicas": "#{@elasticsearchIndexProperties.knowledge.replicas}",
+    "refresh_interval": "1s"
+  },
+  "analysis": {
+    "analyzer": {
+      "ik_smart": {
+        "type": "custom",
+        "tokenizer": "ik_smart"
+      },
+      "ik_max_word": {
+        "type": "custom",
+        "tokenizer": "ik_max_word"
+      }
+    },
+    "tokenizer": {
+      "ik_smart": {
+        "type": "ik_smart"
+      },
+      "ik_max_word": {
+        "type": "ik_max_word"
+      }
+    }
+  }
+}

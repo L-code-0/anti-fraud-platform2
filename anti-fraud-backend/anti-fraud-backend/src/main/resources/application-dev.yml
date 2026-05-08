@@ -1,0 +1,27 @@
+# 开发环境配置
+# 【敏感配置】此文件用于本地开发，敏感信息使用环境变量
+# 生产部署请使用 application-prod.yml 并配置所有环境变量
+
+spring:
+  datasource:
+    # 【敏感】数据库密码必须通过环境变量设置
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      database: ${REDIS_DATABASE:0}
+
+# 【敏感】开发环境 JWT 密钥 - 必须通过环境变量 JWT_SECRET 设置
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+# 开发环境 CORS 配置（允许本地开发服务器）
+cors:
+  allowed-patterns: http://localhost:*,http://127.0.0.1:*
+
+logging:
+  level:
+    com.anti.fraud: debug

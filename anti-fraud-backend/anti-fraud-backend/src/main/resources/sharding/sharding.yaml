@@ -1,0 +1,179 @@
+# ============================================================
+# ShardingSphere 配置文件 - 读写分离 + 分库分表
+# 
+# 适用环境: 开发/测试环境
+# 配置说明:
+#   - 读写分离: 一主一从
+#   - 分库分表: 按时间季度分表
+# ============================================================
+
+# 数据源配置
+dataSources:
+  # 主库配置
+  master_ds:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    jdbcUrl: jdbc:mysql://${MASTER_DB_HOST:localhost}:${MASTER_DB_PORT:3306}/${DB_NAME:anti_fraud}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
+    username: ${MASTER_DB_USERNAME:root}
+    password: ${MASTER_DB_PASSWORD}
+    autoCommit: true
+    connectionTestQuery: SELECT 1
+    maximumPoolSize: 20
+    minimumIdle: 5
+    connectionTimeout: 30000
+    idleTimeout: 600000
+    maxLifetime: 1800000
+    poolName: Master-HikariPool
+    # 连接池优化参数
+    properties:
+      cachePrepStmts: true
+      prepStmtCacheSize: 250
+      prepStmtCacheSqlLimit: 2048
+      useServerPrepStmts: true
+      useLocalSessionState: true
+      rewriteBatchedStatements: true
+      cacheResultSetMetadata: true
+      cacheServerConfiguration: true
+      elideSetAutoCommits: true
+      maintainTimeStats: false
+
+  # 从库配置
+  slave_ds_0:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: com.mysql.cj.jdbc.Driver
+    jdbcUrl: jdbc:mysql://${SLAVE_DB_HOST:localhost}:${SLAVE_DB_PORT:3306}/${DB_NAME:anti_fraud}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
+    username: ${SLAVE_DB_USERNAME:root}
+    password: ${SLAVE_DB_PASSWORD}
+    autoCommit: true
+    connectionTestQuery: SELECT 1
+    maximumPoolSize: 30
+    minimumIdle: 5
+    connectionTimeout: 30000
+    idleTimeout: 600000
+    maxLifetime: 1800000
+    poolName: Slave-HikariPool
+    # 连接池优化参数
+    properties:
+      cachePrepStmts: true
+      prepStmtCacheSize: 250
+      prepStmtCacheSqlLimit: 2048
+      useServerPrepStmts: true
+      useLocalSessionState: true
+      rewriteBatchedStatements: true
+      cacheResultSetMetadata: true
+      cacheServerConfiguration: true
+      elideSetAutoCommits: true
+      maintainTimeStats: false
+
+# 规则配置
+rules:
+  # ============================================================
+  # 读写分离配置
+  # ============================================================
+  - !REPLICA_QUERY
+    # 主从数据源映射
+    dataSources:
+      replica_query_ds:
+        primaryDataSourceName: master_ds
+        replicaDataSourceNames:
+          - slave_ds_0
+        # 负载均衡策略: RANDOM / ROUND_ROBIN
+        loadBalancerName: roundRobin
+    # 负载均衡算法配置
+    loadBalancers:
+      roundRobin:
+        type: ROUND_ROBIN
+        props:
+          # 是否启用加权负载均衡
+          work-thread-allocate-strategy: PREFER_LOCAL_NODE
+    # 读写分离配置
+    props:
+      # 读取数据源候选最小数量（可选）
+      replica-query-route-hint-max-count: 1
+      # 是否强制主库路由（可选）
+      # primary-data-source-name: master_ds
+
+  # ============================================================
+  # 分库分表配置（举报表按季度分表）
+  # ============================================================
+  - !SHARDING
+    # 分片表配置
+    tables:
+      # 举报记录表 - 按季度分表
+      report_info:
+        actualDataNodes: replica_query_ds.report_info_${2024..2025}_${1..4}
+        # 分表策略
+        tableStrategy:
+          standard:
+            shardingColumn: report_time
+            shardingAlgorithmName: report_quarterly_algorithm
+        # 主键生成策略（雪花算法）
+        keyGenerateStrategy:
+          column: id
+          keyGeneratorName: snowflake
+        # 绑定表配置（避免跨表关联）
+        bindingTables:
+          - report_info
+
+    # 自定义分片算法
+    shardingAlgorithms:
+      # 按季度分表算法
+      report_quarterly_algorithm:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.anti.fraud.sharding.algorithm.ReportQuarterlyShardingAlgorithm
+
+      # 按月份分表算法（预留）
+      report_monthly_algorithm:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.anti.fraud.sharding.algorithm.ReportMonthlyShardingAlgorithm
+
+      # 按用户ID分片（预留）
+      user_sharding_algorithm:
+        type: INLINE
+        props:
+          algorithm-expression: ds_${user_id % 2}
+          # 数据库分片数量
+          database-strategy: standard
+          # 表分片数量
+          table-strategy: standard
+
+    # 主键生成器配置
+    keyGenerators:
+      snowflake:
+        type: SNOWFLAKE
+        props:
+          # 工作机器ID（根据服务器分配）
+          worker-id: 1
+          # 最大时钟回拨毫秒数
+          max-tolerate-time-difference-milliseconds: 10
+          # 是否开启最大序列
+          max-vibration-offset: 1
+
+  # ============================================================
+  # 广播表配置（字典表、配置表）
+  # ============================================================
+  - !BROADCAST
+    tables:
+      # 系统字典表
+      - sys_dict
+      # 系统配置表
+      - sys_config
+      # 地区编码表
+      - area_code
+      # 反欺诈类型表
+      - fraud_type
+
+# 属性配置
+props:
+  # SQL显示配置
+  sql-show: ${SQL_SHOW:true}
+  # 最大连接数
+  max-connections-size-per-query: 1
+  # 查询线程池大小
+  executor-size: 16
+  # 空闲连接检查周期（秒）
+  idle-increment-timeout: 10

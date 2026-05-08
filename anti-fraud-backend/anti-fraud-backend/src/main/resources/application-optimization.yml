@@ -1,0 +1,86 @@
+# ============================================================
+# Elasticsearch 和 ShardingSphere 配置
+# 
+# 此文件包含数据库优化的所有相关配置
+# 包括：ES连接、分片配置、同步设置等
+# ============================================================
+
+# ==================== Elasticsearch 配置 ====================
+spring:
+  elasticsearch:
+    # ES服务器地址，支持集群多节点
+    uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
+    # ES认证用户名（可选）
+    username: ${ELASTICSEARCH_USERNAME:}
+    # ES认证密码（可选）
+    password: ${ELASTICSEARCH_PASSWORD:}
+    # 连接超时(ms)
+    connection-timeout: ${ELASTICSEARCH_CONNECTION_TIMEOUT:5000}
+    # 读取超时(ms)
+    socket-timeout: ${ELASTICSEARCH_SOCKET_TIMEOUT:30000}
+
+# Elasticsearch 自定义配置
+elasticsearch:
+  # 知识内容索引配置
+  knowledge:
+    # 索引名称
+    index: ${ES_KNOWLEDGE_INDEX:knowledge_content}
+    # 主分片数
+    shards: ${ES_SHARDS:3}
+    # 副本分片数
+    replicas: ${ES_REPLICAS:1}
+    # 是否启用全文检索
+    fulltext-enabled: ${ES_FULLTEXT_ENABLED:true}
+    # 索引分词器
+    analyzer: ik_max_word
+    # 搜索分词器
+    search-analyzer: ik_smart
+  # 数据同步配置
+  sync:
+    # 是否启用同步任务
+    enabled: ${ES_SYNC_ENABLED:true}
+    # 批量同步大小
+    batch-size: ${ES_SYNC_BATCH_SIZE:500}
+    # 同步间隔(ms)，默认1小时
+    interval: ${ES_SYNC_INTERVAL:3600000}
+
+# ==================== ShardingSphere 配置 ====================
+sharding:
+  # 是否启用ShardingSphere
+  enabled: ${SHARDING_ENABLED:false}
+  # 配置文件路径
+  config-file: ${SHARDING_CONFIG_FILE:sharding/sharding.yaml}
+  # 主库配置
+  master:
+    host: ${MASTER_DB_HOST:localhost}
+    port: ${MASTER_DB_PORT:3306}
+    username: ${MASTER_DB_USERNAME:root}
+    password: ${MASTER_DB_PASSWORD:}
+    database: ${DB_NAME:anti_fraud}
+  # 从库配置
+  slave:
+    host: ${SLAVE_DB_HOST:localhost}
+    port: ${SLAVE_DB_PORT:3306}
+    username: ${SLAVE_DB_USERNAME:root}
+    password: ${SLAVE_DB_PASSWORD:}
+  # 备用从库配置（可选）
+  slave2:
+    host: ${SLAVE_DB_HOST_1:localhost}
+    port: ${SLAVE_DB_PORT:3306}
+    username: ${SLAVE_DB_USERNAME:root}
+    password: ${SLAVE_DB_PASSWORD:}
+
+# ==================== 读写分离配置 ====================
+read-write-separation:
+  # 是否启用读写分离
+  enabled: ${RW_SEPARATION_ENABLED:false}
+  # 路由策略: auto(自动)/force_master(强制主库)/force_slave(强制从库)
+  route-strategy: auto
+  # 强制主库的关键字列表（包含这些关键字的方法将强制走主库）
+  force-master-keywords:
+    - save
+    - insert
+    - update
+    - delete
+    - create
+    - remove

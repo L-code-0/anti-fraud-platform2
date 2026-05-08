@@ -1,0 +1,299 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+spring:
+  profiles:
+    active: dev
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:anti_fraud}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=GMT%2B8&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      database: ${REDIS_DATABASE:0}
+      timeout: 10000ms
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+  mail:
+    host: ${MAIL_HOST:smtp.qq.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+  # RabbitMQ配置
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: ${RABBITMQ_VHOST:/}
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 10
+        retry:
+          enabled: true
+          initial-interval: 3000ms
+          max-attempts: 3
+          max-interval: 10000ms
+          multiplier: 2.0
+    publisher-confirm-type: correlated
+    publisher-returns: true
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.anti.fraud.modules.*.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT 配置 - 必须通过环境变量设置
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:7200000}  # Access Token过期时间，默认2小时
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}  # Refresh Token过期时间，默认7天
+  header: Authorization
+  prefix: Bearer
+
+# CORS 配置 - 生产环境必须显式配置允许的域名
+cors:
+  allowed-patterns: ${CORS_ALLOWED_PATTERNS:http://localhost:*,http://127.0.0.1:*}
+  allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+  max-age: 3600
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    com.anti.fraud: ${LOG_LEVEL:debug}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+  metrics:
+    enabled: true
+
+# 文件上传配置
+file:
+  upload:
+    path: ${FILE_UPLOAD_PATH:./uploads}
+    prefix: /api/files
+    max-size: 104857600 # 100MB
+    allowed-types: jpg,png,gif,jpeg,pdf,doc,docx,xls,xlsx,txt
+
+# 短信服务配置
+sms:
+  code:
+    expire-time: 5 # 验证码过期时间（分钟）
+    prefix: sms:code: # Redis存储前缀
+
+# 第三方登录配置
+third-party:
+  wechat:
+    app-id: ${WECHAT_APP_ID}
+    app-secret: ${WECHAT_APP_SECRET}
+    redirect-uri: ${WECHAT_REDIRECT_URI:http://localhost:8080/api/auth/login/wechat/callback}
+    scope: snsapi_login
+  dingtalk:
+    app-id: ${DINGTALK_APP_ID}
+    app-secret: ${DINGTALK_APP_SECRET}
+    redirect-uri: ${DINGTALK_REDIRECT_URI:http://localhost:8080/api/auth/login/dingtalk/callback}
+    scope: snsapi_login
+
+# AI服务配置
+ai:
+  default-provider: ${AI_DEFAULT_PROVIDER:wenxin}
+  default-model: ${AI_DEFAULT_MODEL:wenxin:ERNIE-Bot-4}  # 默认模型配置
+  wenxin:
+    api-key: ${WENXIN_API_KEY}
+    model: ${WENXIN_MODEL:ERNIE-Bot-4}
+    api-url: ${WENXIN_API_URL:https://ark.cn-beijing.volces.com/api/v3}
+    temperature: ${WENXIN_TEMPERATURE:0.7}
+    max-tokens: ${WENXIN_MAX_TOKENS:2048}
+  chatglm:
+    api-key: ${CHATGLM_API_KEY}
+    model: ${CHATGLM_MODEL:chatglm3-6b}
+    api-url: ${CHATGLM_API_URL:https://open.bigmodel.cn/api/m/v1}
+    temperature: ${CHATGLM_TEMPERATURE:0.7}
+    max-tokens: ${CHATGLM_MAX_TOKENS:2048}
+  qwen:
+    api-key: ${QWEN_API_KEY}
+    model: ${QWEN_MODEL:qwen-turbo}
+    api-url: ${QWEN_API_URL:https://dashscope.aliyuncs.com/api/v1}
+    temperature: ${QWEN_TEMPERATURE:0.7}
+    max-tokens: ${QWEN_MAX_TOKENS:2048}
+  zhipu:
+    api-key: ${ZHIPU_API_KEY}
+    model: ${ZHIPU_MODEL:glm-4}
+    api-url: ${ZHIPU_API_URL:https://open.bigmodel.cn/api/m/v1}
+    temperature: ${ZHIPU_TEMPERATURE:0.7}
+    max-tokens: ${ZHIPU_MAX_TOKENS:2048}
+
+# 外部反诈预警接口配置
+external-warning:
+  enabled: ${EXTERNAL_WARNING_ENABLED:true}
+  # 同步任务开关
+  sync:
+    auto-enabled: ${SYNC_AUTO_ENABLED:true}
+    cron: ${SYNC_CRON:0 0 0/6 * * ?}  # 每6小时执行一次
+  # 公安部反诈中心API
+  mps:
+    enabled: ${MPS_ENABLED:true}
+    api-url: ${MPS_API_URL:https://api.mps.gov.cn/anti-fraud/warnings}
+    api-key: ${MPS_API_KEY:}
+    timeout: 30000
+  # 国家反诈中心API
+  anti-fraud-center:
+    enabled: ${ANTIFRAUD_CENTER_ENABLED:true}
+    api-url: ${ANTIFRAUD_CENTER_API_URL:https://api.96110.gov.cn/warnings}
+    api-key: ${ANTIFRAUD_CENTER_API_KEY:}
+    timeout: 30000
+  # 12381预警系统API
+  sms-12381:
+    enabled: ${SMS_12381_ENABLED:true}
+    api-url: ${SMS_12381_API_URL:https://api.12381.cn/warnings}
+    api-key: ${SMS_12381_API_KEY:}
+    timeout: 30000
+  # 地方公安API（可配置多个）
+  local:
+    enabled: ${LOCAL_POLICE_ENABLED:false}
+    api-urls: ${LOCAL_POLICE_API_URLS:}
+    api-key: ${LOCAL_POLICE_API_KEY:}
+  # 数据保留天数
+  retention:
+    days: ${RETENTION_DAYS:90}
+
+# ====================== 多级缓存配置 ======================
+cache:
+  # Caffeine本地缓存配置
+  caffeine:
+    # 反诈知识缓存
+    knowledge:
+      maximum-size: 1000
+      expire-after-write: 600  # 10分钟
+    # 题目缓存
+    question:
+      maximum-size: 500
+      expire-after-write: 300  # 5分钟
+    # 用户积分缓存
+    user-score:
+      maximum-size: 2000
+      expire-after-write: 60   # 1分钟
+    # 讲座活动缓存
+    lecture:
+      maximum-size: 200
+      expire-after-write: 1800 # 30分钟
+    # 预警公告缓存
+    warning:
+      maximum-size: 100
+      expire-after-write: 120  # 2分钟
+    # 字典数据缓存
+    dictionary:
+      maximum-size: 500
+      expire-after-write: 3600 # 1小时
+  
+  # Redis缓存配置
+  redis:
+    # 知识详情缓存时间（秒）
+    knowledge-ttl: 3600       # 1小时
+    # 题目信息缓存时间（秒）
+    question-ttl: 1800        # 30分钟
+    # 用户积分缓存时间（秒）
+    user-score-ttl: 300       # 5分钟
+    # 讲座活动缓存时间（秒）
+    lecture-ttl: 1800         # 30分钟
+    # 预警公告缓存时间（秒）
+    warning-ttl: 600          # 10分钟
+    # 字典数据缓存时间（秒）
+    dictionary-ttl: 7200       # 2小时
+    # 排名数据缓存时间（秒）
+    ranking-ttl: 300           # 5分钟
+  
+  # 缓存预热配置
+  warmup:
+    enabled: ${CACHE_WARMUP_ENABLED:true}
+    # 预热时间cron表达式（系统启动后延迟执行）
+    cron: ${CACHE_WARMUP_CRON:0 0 1 * * ?}  # 每天凌晨1点
+    # 需要预热的知识数量
+    knowledge-count: 100
+    # 需要预热的题目数量
+    question-count: 200
+  
+  # 缓存刷新配置
+  refresh:
+    # 热点数据刷新间隔（秒）
+    hot-data-interval: 300    # 5分钟
+    # 非热点数据刷新间隔（秒）
+    normal-data-interval: 1800 # 30分钟
+
+# ====================== 消息队列配置 ======================
+mq:
+  # 交换机名称
+  exchange:
+    warning: warning.exchange
+    lecture: lecture.exchange
+    learning: learning.exchange
+    notification: notification.exchange
+    dlx: dlx.exchange  # 死信交换机
+  
+  # 队列名称
+  queue:
+    warning: warning.queue
+    warning-dlq: warning.dlq  # 死信队列
+    lecture-reminder-24h: lecture.reminder.24h.queue
+    lecture-reminder-2h: lecture.reminder.2h.queue
+    lecture-dlq: lecture.dlq
+    learning-statistics: learning.statistics.queue
+    learning-dlq: learning.dlq
+    notification: notification.queue
+    notification-dlq: notification.dlq
+  
+  # 路由键
+  routing-key:
+    warning: warning.create
+    warning-processed: warning.processed
+    lecture-reminder-24h: lecture.reminder.24h
+    lecture-reminder-2h: lecture.reminder.2h
+    learning-statistics: learning.statistics
+    notification-reward: notification.reward
+    notification-task: notification.task
+    notification-warning: notification.warning
+  
+  # 消息重试配置
+  retry:
+    max-attempts: 3
+    initial-interval: 1000
+    multiplier: 2.0
+    max-interval: 10000
